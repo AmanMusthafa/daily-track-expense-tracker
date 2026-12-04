@@ -2,7 +2,7 @@
 
 A simple, responsive web application to record daily expenses, search and filter them, and see where the money goes. Built for a technical assessment with Flask, SQLite and vanilla JavaScript.
 
-- **Live demo:** `<LIVE_URL>`
+- **Live demo:** `https://daily-track-e81i.onrender.com/`
   Free hosting sleeps after 15 minutes of inactivity, so the first load can take about a minute. Demo data resets whenever the server restarts.
 - **Demo video:** `<VIDEO_URL>`
 
