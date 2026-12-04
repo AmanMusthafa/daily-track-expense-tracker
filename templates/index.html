@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Daily Track</title>
+  <link rel="icon" href="{{ url_for('static', filename='img/logo.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sniglet&display=swap" rel="stylesheet">
+</head>
+
+<body>
+  <header class="top">
+    <div class="brand"><img src="{{ url_for('static', filename='img/logo.png') }}" alt=""><span>Daily Track</span>
+    </div>
+    <nav class="tabs">
+      <button class="tab active" data-view="overview">Overview</button>
+      <button class="tab" data-view="transactions">Transactions</button>
+    </nav>
+    <a class="btn" id="exportCsv" href="/api/expenses/export">Export CSV</a>
+  </header>
+
+  <main>
+    <section id="overview" class="view">
+      <div class="top-row">
+        <div class="card stat-card">
+          <h3>Spent this month</h3>
+          <div class="big" id="monthTotal">₹0</div>
+          <small class="muted" id="monthName"></small>
+        </div>
+        <div class="card stat-card">
+          <h3>All time</h3>
+          <div class="big" id="allTotal">₹0</div>
+        </div>
+        <div class="card budget-card">
+          <div class="row-head">
+            <h3>Monthly budget</h3><button class="link" id="setBudget">Set budget</button>
+          </div>
+          <div class="track">
+            <div id="bar"></div>
+          </div>
+          <div class="row-head"><small id="bText"></small><small id="bLeft"></small></div>
+          <div class="warn" id="warn" hidden></div>
+        </div>
+      </div>
+
+      <small class="muted period-cap" id="periodLabel"></small>
+      <div class="cat-cards" id="catCards" aria-label="Categories"></div>
+
+      <div class="card trend-card">
+        <div class="row-head trend-head">
+          <h3>Spending trend</h3>
+          <div class="trend-controls">
+            <div class="ranges" id="chartTypes" role="group" aria-label="Chart type">
+              <button class="range-btn active" type="button" data-type="bar">Bars</button>
+              <button class="range-btn" type="button" data-type="line">Lines</button>
+            </div>
+            <div class="ranges" id="ranges" role="group" aria-label="Chart time range">
+              <button class="range-btn active" type="button" data-range="1m" data-short="30D" aria-label="30 Days" title="30 Days">30 Days</button>
+              <button class="range-btn" type="button" data-range="3m" data-short="3M" aria-label="3 Months" title="3 Months">3 Months</button>
+              <button class="range-btn" type="button" data-range="6m" data-short="6M" aria-label="6 Months" title="6 Months">6 Months</button>
+              <button class="range-btn" type="button" data-range="1y" data-short="1Y" aria-label="1 Year" title="1 Year">1 Year</button>
+            </div>
+          </div>
+        </div>
+        <div class="trend-box"><canvas id="trend"></canvas><div class="trend-tt" id="trendTooltip" role="status" aria-live="polite"></div></div>
+        <small class="muted chart-cap" id="chartCap"></small>
+      </div>
+
+      <div class="card latest-card">
+        <div class="row-head">
+          <h3>Latest transactions</h3><button class="link" id="seeAll">See all</button>
+        </div>
+        <ul class="list" id="latest"></ul>
+      </div>
+    </section>
+
+    <section id="transactions" class="view" hidden>
+      <div class="card">
+        <div class="filters">
+          <input id="q" type="search" placeholder="Search by title" aria-label="Search by title">
+          <select id="cat" aria-label="Category"></select>
+          <label>From <input id="from" type="date"></label>
+          <label>To <input id="to" type="date"></label>
+          <button class="btn" id="clear">Clear</button>
+        </div>
+        <small class="muted" id="count"></small>
+        <ul class="list" id="txList"></ul>
+      </div>
+    </section>
+  </main>
+
+  <div class="fab-backdrop" id="fabBackdrop" hidden></div>
+  <div class="fab-wrap" id="fabWrap">
+    <div class="fab-ring" id="fabRing" aria-hidden="true"></div>
+    <button class="fab" id="fab" type="button" aria-label="Add expense" aria-expanded="false" aria-controls="fabRing">
+      <span class="fab-plus" aria-hidden="true">+</span>
+    </button>
+  </div>
+
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+    <div class="panel">
+      <div class="row-head">
+        <h2 id="sheetTitle">Add expense</h2><button class="link" id="close" aria-label="Close">✕</button>
+      </div>
+      <div class="tiles" id="pick"></div>
+      <form id="form" hidden>
+        <button type="button" class="chip" id="chosen"></button>
+        <label>Title<input id="title" maxlength="100" required placeholder="e.g. Lunch at office"></label>
+        <label>Amount (₹)<input id="amount" type="number" step="0.01" min="0.01" required inputmode="decimal"></label>
+        <label>Date<input id="when" type="date" required></label>
+        <p class="err" id="err" role="alert"></p>
+        <button class="btn primary" type="submit">Save expense</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="sheet" id="budgetSheet" role="dialog" aria-modal="true" aria-labelledby="budgetTitle" hidden>
+    <div class="panel">
+      <div class="row-head">
+        <h2 id="budgetTitle">Monthly budget</h2><button class="link" id="budgetClose" aria-label="Close">✕</button>
+      </div>
+      <form id="budgetForm">
+        <label>Budget amount (₹)<input id="budgetInput" type="number" min="1" step="0.01" required
+            inputmode="decimal"></label>
+        <p class="err" id="budgetErr" role="alert"></p>
+        <button class="btn primary" type="submit">Save budget</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="sheet" id="confirmSheet" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMsg" hidden>
+    <div class="panel">
+      <div class="row-head">
+        <h2 id="confirmTitle"></h2><button class="link" type="button" id="confirmClose" aria-label="Close">✕</button>
+      </div>
+      <p class="del-msg" id="confirmMsg"></p>
+      <div class="sheet-actions">
+        <button class="btn" type="button" id="confirmCancel">Cancel</button>
+        <button class="btn" type="button" id="confirmOk"></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet" id="alertSheet" role="dialog" aria-modal="true" aria-labelledby="alertTitle" aria-describedby="alertMsg" hidden>
+    <div class="panel">
+      <div class="row-head">
+        <h2 id="alertTitle">Budget exceeded</h2><button class="link" type="button" id="alertClose" aria-label="Close">✕</button>
+      </div>
+      <p class="del-msg" id="alertMsg"></p>
+      <div class="sheet-actions">
+        <button class="btn" type="button" id="alertOk">OK</button>
+        <button class="btn primary" type="button" id="alertChange">Change budget</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+
+</html>
