@@ -29,8 +29,55 @@ class Setting(db.Model):
     value = db.Column(db.String(50))
 
 
+def seed_demo_data():
+    """Insert 24 demo expenses and a ₹10,000 budget if the expense table is empty."""
+    if db.session.query(Expense.id).first() is not None:
+        return
+    now = datetime.now()
+    # (title, amount, category, days_ago, hour, minute, this_month)
+    demo = [
+        # Current calendar month (total ₹6,750 -> ~68% of ₹10,000 budget)
+        ("Lunch at office", 240, "Food", 0, 9, 15, True),
+        ("Metro card top-up", 500, "Travel", 1, 10, 30, True),
+        ("Groceries", 1350, "Food", 2, 18, 20, True),
+        ("Electricity bill", 1850, "Bills", 3, 11, 10, True),
+        ("Running shoes", 1450, "Shopping", 8, 16, 40, True),
+        ("Movie tickets", 620, "Other", 11, 20, 15, True),
+        ("Coffee & snacks", 190, "Food", 14, 17, 5, True),
+        ("Mobile recharge", 550, "Bills", 18, 12, 45, True),
+        # Prior months spread across the last 170 days
+        ("Bus pass", 800, "Travel", 32, 9, 0, False),
+        ("Dinner with friends", 1120, "Food", 39, 20, 30, False),
+        ("Broadband bill", 999, "Bills", 47, 11, 20, False),
+        ("Cotton shirts", 1650, "Shopping", 56, 15, 45, False),
+        ("Pharmacy medicines", 430, "Other", 65, 18, 10, False),
+        ("Train ticket", 760, "Travel", 74, 8, 50, False),
+        ("Weekly vegetables", 540, "Food", 83, 10, 15, False),
+        ("Water bill", 380, "Bills", 92, 13, 25, False),
+        ("Backpack", 1890, "Shopping", 101, 17, 0, False),
+        ("Haircut", 250, "Other", 110, 19, 15, False),
+        ("Cab to airport", 920, "Travel", 120, 8, 20, False),
+        ("South Indian breakfast", 180, "Food", 130, 9, 40, False),
+        ("Gas cylinder", 950, "Bills", 141, 14, 5, False),
+        ("Headphones", 2200, "Shopping", 151, 16, 30, False),
+        ("Birthday gift", 850, "Other", 160, 19, 45, False),
+        ("Auto rickshaw fare", 95, "Travel", 168, 11, 55, False),
+    ]
+    for title, amount, category, days_ago, hour, minute, this_month in demo:
+        offset = min(days_ago, now.day - 1) if this_month else days_ago
+        dt = (now - timedelta(days=offset)).replace(hour=hour, minute=minute, second=0, microsecond=0)
+        if dt > now:
+            dt = (now - timedelta(days=1)).replace(hour=hour, minute=minute, second=0, microsecond=0) if now.day > 1 else now - timedelta(minutes=15)
+        db.session.add(Expense(title=title, amount=amount, category=category, spent_at=dt))
+    if not db.session.get(Setting, "budget"):
+        db.session.add(Setting(key="budget", value="10000"))
+    db.session.commit()
+
+
 with app.app_context():
     db.create_all()
+    if os.environ.get("SEED_DEMO") == "1":
+        seed_demo_data()
 
 
 def positive(value, name="Amount"):
